@@ -73,15 +73,17 @@ test("Android wrapper keeps local app assets and debug build config", async () =
   const config = JSON.parse(await read("capacitor.config.json"));
   const build = await read("scripts/build-android.mjs");
   const androidBuild = await read("android/app/build.gradle");
+  const androidRoot = await read("android/build.gradle");
   const androidSettings = await read("android/settings.gradle");
   const workflow = await read(".github/workflows/android-debug.yml");
   assert.equal(config.webDir, "dist/pwa");
   assert.equal(config.server.androidScheme, "https");
   assert.match(build, /assembleDebug/);
   assert.match(androidBuild, /applicationId "id\.go\.ekahardi\.surat"/);
+  assert.match(androidRoot, /com\.android\.application" version "8\.13\.0"/);
   assert.match(androidSettings, /RepositoriesMode\.PREFER_SETTINGS/);
   assert.match(androidBuild, /targetSdk 36/);
   assert.match(workflow, /platforms;android-36/);
   assert.match(workflow, /build-tools;36\.0\.0/);
-  assert.match(workflow, /gradle-version: 9\.6\.0/);
+  assert.match(workflow, /gradle-version: 8\.13/);
 });

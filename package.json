@@ -9,7 +9,7 @@
     "android:build": "node scripts/build-android.mjs"
   },
   "dependencies": {
-    "@capacitor/android": "9.2.1",
-    "@capacitor/core": "9.2.1"
+    "@capacitor/android": "8.7.2",
+    "@capacitor/core": "8.7.2"
   }
 }
