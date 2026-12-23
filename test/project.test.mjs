@@ -80,6 +80,8 @@ test("Android wrapper keeps local app assets and debug build config", async () =
   assert.equal(config.server.androidScheme, "https");
   assert.match(build, /assembleDebug/);
   assert.match(androidBuild, /applicationId "id\.go\.ekahardi\.surat"/);
+  assert.match(androidBuild, /androidx\.appcompat:appcompat:1\.7\.1/);
+  assert.match(androidBuild, /androidx\.activity:activity:1\.11\.0/);
   assert.match(androidRoot, /com\.android\.application" version "8\.13\.0"/);
   assert.match(androidSettings, /RepositoriesMode\.PREFER_SETTINGS/);
   assert.match(androidBuild, /targetSdk 36/);
