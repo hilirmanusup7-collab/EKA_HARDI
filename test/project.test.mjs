@@ -81,4 +81,5 @@ test("Android wrapper keeps local app assets and debug build config", async () =
   assert.match(androidBuild, /targetSdk 36/);
   assert.match(workflow, /platforms;android-36/);
   assert.match(workflow, /build-tools;36\.0\.0/);
+  assert.match(workflow, /gradle-version: 9\.6\.0/);
 });
