@@ -1,0 +1,49 @@
+name: Build Android debug APK
+
+on:
+  push:
+    branches: [EKA_HARDI]
+  pull_request:
+    branches: [EKA_HARDI]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-debug:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: sdkmanager "platform-tools" "platforms;android-37" "build-tools;37.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.4.1
+      - run: npm ci
+      - run: npm test
+      - run: npm audit
+      - name: Build and validate debug APK
+        run: |
+          npm run android:build
+          test -s dist/EKA_HARDI-debug.apk
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose dist/EKA_HARDI-debug.apk
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging dist/EKA_HARDI-debug.apk \
+            | grep -q "package: name='id.go.ekahardi.surat'"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eka-hardi-android-debug-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            dist/EKA_HARDI-debug.apk
+            dist/PWA.zip
+            dist/SourceCode.zip

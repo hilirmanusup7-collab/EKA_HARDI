@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#12396d">
+  <link rel="manifest" href="./manifest.webmanifest">
   <title>Aplikasi Pembuat Surat</title>
   <style>
     :root{font-family:Arial,Helvetica,sans-serif;color:#172033;background:#e9edf4;font-synthesis:none}
@@ -1273,7 +1274,12 @@ html.force-mobile .editor>.page-stage>.paper{
     <label for="identityCode">Kode surat desa</label><input id="identityCode" type="text" value="DS" maxlength="12">
     <div class="tool-note">Identitas ini digunakan pada kop surat. Data tersimpan di browser/perangkat ini, bukan dikirim ke server.</div>
     <button class="bottom-btn primary" type="submit">Simpan Identitas Desa</button>
-  </form></div></dialog>
+  </form><section class="panel"><h3>Backup dan Pemulihan Data</h3><div class="signature-tools">
+    <div class="tool-note">Cadangkan arsip, draf, identitas, pejabat, dan lambang ke file JSON pada perangkat ini.</div>
+    <button class="upload-btn" type="button" id="exportBackupButton">Unduh Backup</button>
+    <input id="importBackupFile" type="file" accept="application/json,.json" hidden>
+    <button class="upload-btn" type="button" id="importBackupButton">Pulihkan dari Backup</button>
+  </div></section></div></dialog>
   <script>
     (() => {
       const picker = document.getElementById("crestFile");
@@ -1356,6 +1362,8 @@ html.force-mobile .editor>.page-stage>.paper{
       };
       window.__ekaReadCrestRecord = readCrestRecord;
       window.__ekaApplyCrest = applyCrest;
+      window.__ekaSaveCrestRecord = saveCrestRecord;
+      window.__ekaDeleteCrestRecord = deleteCrestRecord;
       const readAndOptimizeImage = file => new Promise((resolve, reject) => {
         if (!file || !/^image\/(png|jpeg|jpg|webp)$/i.test(file.type)) {
           reject(new Error("Pilih gambar berformat PNG, JPG, atau WebP."));
@@ -1392,6 +1400,27 @@ html.force-mobile .editor>.page-stage>.paper{
           reject(new Error("File gambar tidak dapat dibuka. Coba pilih file gambar lain."));
         };
         image.src = objectUrl;
+      });
+      const readImage = file => new Promise((resolve,reject) => {
+        if (!file || !/^image\/(png|jpeg|jpg|webp)$/i.test(file.type)) {
+          reject(new Error("Pilih gambar berformat PNG, JPG, atau WebP."));
+          return;
+        }
+        if (file.size > 12 * 1024 * 1024) {
+          reject(new Error("Ukuran gambar terlalu besar (maksimal 12 MB)."));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result !== "string" || !reader.result.startsWith("data:image/")) {
+            reject(new Error("File gambar tidak dapat dibaca."));
+            return;
+          }
+          resolve(reader.result);
+        };
+        reader.onerror = () => reject(reader.error || new Error("File gambar tidak dapat dibaca."));
+        reader.onabort = () => reject(new Error("Pembacaan file gambar dibatalkan."));
+        reader.readAsDataURL(file);
       });
 
       // Pulihkan lambang dari IndexedDB; tetap baca format localStorage versi lama.
@@ -1911,9 +1940,9 @@ html.force-mobile .editor>.page-stage>.paper{
           return css;
         };
         const css = Array.from(document.querySelectorAll("style"))
-          .map(node => stripExportIncompatibleRules(node.textContent)).join("\\n");
+          .map(node => stripExportIncompatibleRules(node.textContent)).join("\n");
         const links = Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
-          .map(node => node.outerHTML).join("\\n");
+          .map(node => node.outerHTML).join("\n");
 
         const exportCSS = `
           /* Lock the physical PDF sheet to the selected paper size (F4 = 215 × 330 mm). */
@@ -1928,8 +1957,8 @@ html.force-mobile .editor>.page-stage>.paper{
           html { width:${pageWidth}mm!important; margin:0!important; padding:0!important; }
           html, body { display:block!important; box-sizing:border-box!important; min-width:0!important; max-width:none!important; height:auto!important; min-height:0!important; max-height:none!important; margin:0!important; padding:0!important; overflow:visible!important; background:#fff!important; }
           body { width:${pageWidth}mm!important; -webkit-print-color-adjust:exact!important; print-color-adjust:exact!important; }
-          .paper { display:block!important; position:relative!important; box-sizing:border-box!important; width:${pageWidth}mm!important; min-width:${pageWidth}mm!important; max-width:${pageWidth}mm!important; height:${pageHeight}mm!important; min-height:${pageHeight}mm!important; max-height:${pageHeight}mm!important; margin:0!important; padding:0!important; overflow:hidden!important; border:0!important; box-shadow:none!important; background:#fff!important; transform:none!important; zoom:1!important; break-after:avoid-page!important; page-break-after:avoid!important; break-before:avoid-page!important; page-break-before:avoid!important; break-inside:avoid-page!important; page-break-inside:avoid!important; font-size:12pt!important; line-height:1.15!important; color:#000!important; }
-          .pdf-letter-content { display:block!important; position:absolute!important; top:${margins.top}mm!important; left:${margins.left}mm!important; width:660px!important; min-width:660px!important; max-width:660px!important; margin:0!important; padding:0!important; box-sizing:border-box!important; transform-origin:top left!important; }
+          .paper { display:block!important; position:relative!important; box-sizing:border-box!important; width:${pageWidth}mm!important; min-width:${pageWidth}mm!important; max-width:${pageWidth}mm!important; height:auto!important; min-height:${pageHeight}mm!important; max-height:none!important; margin:0!important; padding:${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm!important; overflow:visible!important; border:0!important; box-shadow:none!important; background:#fff!important; transform:none!important; zoom:1!important; break-after:auto!important; page-break-after:auto!important; break-before:auto!important; page-break-before:auto!important; break-inside:auto!important; page-break-inside:auto!important; font-size:12pt!important; line-height:1.15!important; color:#000!important; }
+          .pdf-letter-content { display:block!important; position:relative!important; top:auto!important; left:auto!important; width:auto!important; min-width:0!important; max-width:none!important; height:auto!important; margin:0!important; padding:0!important; box-sizing:border-box!important; transform:none!important; }
           .letterhead { display:block!important; position:relative!important; box-sizing:border-box!important; width:100%!important; min-height:100px!important; height:100px!important; margin:0!important; padding:0!important; }
           .letterhead .crest { display:flex!important; position:absolute!important; left:0!important; top:50%!important; transform:translateY(-50%)!important; width:88px!important; height:88px!important; margin:0!important; align-items:center!important; justify-content:center!important; text-align:center!important; }
           .letterhead .head-copy { display:block!important; position:relative!important; box-sizing:border-box!important; width:100%!important; max-width:none!important; margin:0 auto!important; padding:0 90px!important; text-align:center!important; overflow:visible!important; word-break:normal!important; overflow-wrap:normal!important; font-size:21px!important; line-height:1.08!important; font-weight:700!important; white-space:normal!important; overflow-wrap:normal!important; }
@@ -1954,7 +1983,7 @@ html.force-mobile .editor>.page-stage>.paper{
           return;
         }
 
-        const html = "<!doctype html><html lang='id'><head><meta charset='utf-8'><meta name='viewport' content='width=1024,initial-scale=1'><meta name='color-scheme' content='light'><title>Surat_Resmi_F4_215x330mm</title>" + links + "<style>" + css + "\\n" + exportCSS + "</style></head><body>" + paper.outerHTML + "</body></html>";
+        const html = "<!doctype html><html lang='id'><head><meta charset='utf-8'><meta name='viewport' content='width=1024,initial-scale=1'><meta name='color-scheme' content='light'><title>Surat_Resmi_F4_215x330mm</title>" + links + "<style>" + css + "\n" + exportCSS + "</style></head><body>" + paper.outerHTML + "</body></html>";
         try {
           printWindow.document.open();
           printWindow.document.write(html);
@@ -1973,13 +2002,6 @@ html.force-mobile .editor>.page-stage>.paper{
                 alert("Lembar surat gagal disiapkan. Muat ulang aplikasi dan coba kembali.");
                 return;
               }
-              const pxPerMm = printPaper.getBoundingClientRect().width / pageWidth;
-              const availableWidth = Math.max(1,(pageWidth-margins.left-margins.right)*pxPerMm);
-              const availableHeight = Math.max(1,(pageHeight-margins.top-margins.bottom)*pxPerMm);
-              const naturalWidth = 660;
-              const naturalHeight = Math.max(printContent.scrollHeight,printContent.getBoundingClientRect().height,1);
-              const scale = Math.min(availableWidth/naturalWidth,availableHeight/naturalHeight,1);
-              printContent.style.transform = "scale(" + scale + ")";
               // Re-assert the requested page dimensions immediately before invoking print.
               const pageRule = printWindow.document.createElement("style");
               pageRule.textContent = "@page { size: " + pageWidth + "mm " + pageHeight + "mm; margin: 0mm; }";
@@ -2052,9 +2074,13 @@ html.force-mobile .editor>.page-stage>.paper{
         editor.focus();
       }));
       const refreshPageCount = () => {
-        const pageHeight = paperSize.value === "f4" ? 1247 : paperSize.value === "letter" ? 1054 : 1122;
+        const dimensions = {a4:[210,297],f4:[215,330],letter:[216,279]};
+        let [pageWidth,pageHeight] = dimensions[paperSize.value] || dimensions.f4;
+        if (orientation.value === "landscape") [pageWidth,pageHeight] = [pageHeight,pageWidth];
+        const renderedWidth = paper.getBoundingClientRect().width;
+        const pageHeightPixels = renderedWidth > 0 ? renderedWidth * pageHeight / pageWidth : pageHeight * 96 / 25.4;
         const contentHeight = Math.max(paper.scrollHeight,paper.clientHeight);
-        const count = Math.max(1,Math.ceil(contentHeight/pageHeight));
+        const count = Math.max(1,Math.ceil(contentHeight/pageHeightPixels));
         document.getElementById("pageStatus").textContent = "Halaman: " + count + " dari " + count;
       };
       editor.addEventListener("input",() => {
@@ -2137,6 +2163,156 @@ html.force-mobile .editor>.page-stage>.paper{
         document.getElementById("settingsDialog").close();
         alert("Identitas pemerintah desa berhasil disimpan pada perangkat ini.");
       });
+      const backupFormat = "eka-hardi-backup";
+      const backupVersion = 1;
+      const appStoragePrefix = "eka-hardi-";
+      const appStorageEntries = () => Object.fromEntries(
+        Object.keys(localStorage)
+          .filter(key => key.startsWith(appStoragePrefix))
+          .sort()
+          .map(key => [key,localStorage.getItem(key)])
+      );
+      const sanitizeDocumentHtml = html => {
+        const parsed = new DOMParser().parseFromString(html,"text/html");
+        parsed.querySelectorAll("script,iframe,object,embed,base,meta,link,svg,math").forEach(node => node.remove());
+        parsed.body.querySelectorAll("*").forEach(node => {
+          Array.from(node.attributes).forEach(attribute => {
+            const name = attribute.name.toLowerCase();
+            const value = attribute.value.trim();
+            if (name.startsWith("on") ||
+                (["href","src","srcset","xlink:href","formaction","poster"].includes(name) &&
+                 /^(?:javascript:|vbscript:|data:text\/html)/i.test(value)) ||
+                (name === "style" && /url\s*\(\s*['"]?\s*(?:javascript:|data:text\/html)/i.test(value))) {
+              node.removeAttribute(attribute.name);
+            }
+          });
+        });
+        return parsed.body.innerHTML;
+      };
+      const validateBackup = backup => {
+        if (!backup || typeof backup !== "object" || backup.format !== backupFormat || backup.version !== backupVersion) {
+          throw new Error("Format atau versi file backup tidak didukung.");
+        }
+        if (!backup.storage || typeof backup.storage !== "object" || Array.isArray(backup.storage)) {
+          throw new Error("Isi penyimpanan pada file backup tidak valid.");
+        }
+        Object.entries(backup.storage).forEach(([key,value]) => {
+          if (!key.startsWith(appStoragePrefix) || typeof value !== "string") {
+            throw new Error("File backup berisi data aplikasi yang tidak valid.");
+          }
+        });
+        const parseStoredJson = (key,label) => {
+          if (backup.storage[key] === undefined) return null;
+          try { return JSON.parse(backup.storage[key]); }
+          catch (error) { throw new Error(label + " dalam file backup tidak valid."); }
+        };
+        const savedIdentity = parseStoredJson(identityKey,"Identitas desa");
+        if (savedIdentity !== null &&
+            (!savedIdentity || typeof savedIdentity !== "object" || Array.isArray(savedIdentity) ||
+             Object.values(savedIdentity).some(value => typeof value !== "string"))) {
+          throw new Error("Identitas desa dalam file backup tidak valid.");
+        }
+        const savedOfficials = parseStoredJson(officialStorageKey,"Identitas pejabat");
+        if (savedOfficials !== null &&
+            (!Array.isArray(savedOfficials) || savedOfficials.some(item => !item || typeof item !== "object" ||
+             ["role","name","id"].some(key => item[key] !== undefined && typeof item[key] !== "string")))) {
+          throw new Error("Identitas pejabat dalam file backup tidak valid.");
+        }
+        const legacyCrest = parseStoredJson("eka-hardi-crest-v1","Lambang desa");
+        if (legacyCrest !== null &&
+            (!legacyCrest || typeof legacyCrest.data !== "string" ||
+             !legacyCrest.data.startsWith("data:image/") ||
+             !Number.isFinite(Number(legacyCrest.width)))) {
+          throw new Error("Lambang desa dalam file backup tidak valid.");
+        }
+        if (backup.crest !== null) {
+          if (!backup.crest || typeof backup.crest.data !== "string" ||
+              !backup.crest.data.startsWith("data:image/") ||
+              !Number.isFinite(Number(backup.crest.width)) ||
+              Number(backup.crest.width) < 35 || Number(backup.crest.width) > 160) {
+            throw new Error("Data lambang pada file backup tidak valid.");
+          }
+        }
+        const normalized = {...backup.storage};
+        if (normalized["eka-hardi-draft"] !== undefined) {
+          normalized["eka-hardi-draft"] = sanitizeDocumentHtml(normalized["eka-hardi-draft"]);
+        }
+        if (normalized["eka-hardi-documents-v1"] !== undefined) {
+          let records;
+          try { records = JSON.parse(normalized["eka-hardi-documents-v1"]); }
+          catch (error) { throw new Error("Daftar arsip dalam file backup tidak valid."); }
+          if (!Array.isArray(records) || records.some(record => !record || typeof record !== "object" || typeof record.html !== "string")) {
+            throw new Error("Daftar arsip dalam file backup tidak valid.");
+          }
+          normalized["eka-hardi-documents-v1"] = JSON.stringify(records.map(record => ({
+            ...record,
+            html:sanitizeDocumentHtml(record.html)
+          })));
+        }
+        return normalized;
+      };
+      const exportBackupButton = document.getElementById("exportBackupButton");
+      const importBackupButton = document.getElementById("importBackupButton");
+      const importBackupFile = document.getElementById("importBackupFile");
+      exportBackupButton.addEventListener("click", async () => {
+        try {
+          const storage = appStorageEntries();
+          storage["eka-hardi-draft"] = editor.innerHTML;
+          const backup = {
+            format:backupFormat,
+            version:backupVersion,
+            createdAt:new Date().toISOString(),
+            storage,
+            crest:await window.__ekaReadCrestRecord()
+          };
+          const blob = new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = "eka-hardi-backup-" + new Date().toISOString().slice(0,10) + ".json";
+          link.click();
+          window.setTimeout(() => URL.revokeObjectURL(url),1000);
+        } catch (error) {
+          alert("Backup tidak dapat dibuat. " + (error.message || "Silakan coba kembali."));
+        }
+      });
+      importBackupButton.addEventListener("click", () => importBackupFile.click());
+      importBackupFile.addEventListener("change", async () => {
+        const file = importBackupFile.files && importBackupFile.files[0];
+        if (!file) return;
+        try {
+          if (file.size > 50 * 1024 * 1024) throw new Error("Ukuran file backup melebihi batas 50 MB.");
+          const backup = JSON.parse(await file.text());
+          const imported = validateBackup(backup);
+          if (!window.confirm("Pemulihan akan mengganti data aplikasi yang tersimpan pada perangkat ini. Lanjutkan?")) return;
+          const previousStorage = appStorageEntries();
+          const previousCrest = await window.__ekaReadCrestRecord();
+          try {
+            Object.entries(imported).forEach(([key,value]) => localStorage.setItem(key,value));
+            Object.keys(previousStorage).forEach(key => {
+              if (!Object.prototype.hasOwnProperty.call(imported,key)) localStorage.removeItem(key);
+            });
+            if (backup.crest) await window.__ekaSaveCrestRecord(backup.crest);
+            else await window.__ekaDeleteCrestRecord();
+          } catch (error) {
+            try {
+              Object.keys(appStorageEntries()).forEach(key => localStorage.removeItem(key));
+              Object.entries(previousStorage).forEach(([key,value]) => localStorage.setItem(key,value));
+              if (previousCrest) await window.__ekaSaveCrestRecord(previousCrest);
+              else await window.__ekaDeleteCrestRecord();
+            } catch (rollbackError) {
+              throw new Error("Pemulihan gagal dan rollback data lama juga gagal. Jangan tutup tab; ekspor data yang masih tersedia dan hubungi dukungan. " + (rollbackError.message || ""));
+            }
+            throw new Error("Pemulihan gagal; data sebelumnya telah dikembalikan. " + (error.message || ""));
+          }
+          alert("Backup berhasil dipulihkan. Aplikasi akan dimuat ulang.");
+          window.location.reload();
+        } catch (error) {
+          alert("File backup tidak dapat dipulihkan. " + (error.message || "Silakan periksa file dan coba kembali."));
+        } finally {
+          importBackupFile.value = "";
+        }
+      });
       const applyPaperSettings = () => {
         const dimensions = {a4:[210,297],f4:[215,330],letter:[216,279]};
         let [width,height] = dimensions[paperSize.value] || dimensions.f4;
@@ -2212,5 +2388,13 @@ html.force-mobile .editor>.page-stage>.paper{
   setTimeout(fitSelectedPage,300);
   setTimeout(fitSelectedPage,1000);
 })();</script>
+<script>
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js")
+      .catch(error => console.error("Service worker gagal didaftarkan:", error));
+  });
+}
+</script>
 </body>
 </html>

@@ -1,0 +1,9 @@
+{
+  "appId": "id.go.ekahardi.surat",
+  "appName": "EKA HARDI",
+  "webDir": "dist/pwa",
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost"
+  }
+}
